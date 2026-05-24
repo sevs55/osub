@@ -1,11 +1,11 @@
 #include <curl/curl.h>
+#include <curl/easy.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define CJSON_IMPLEMENTATION
 #include "libs/cJSON.h"
-#define CJSON_UTILS_IMPLEMENTATION
-#include "libs/cJSON_Utils.h"
+#include "libs/folderreader.h"
 
 typedef struct {
   FILE *fp;
@@ -81,22 +81,24 @@ size_t WriteFileData(void *ptr, size_t size, size_t nmemb, void *stream) {
 
 int main(int argc, char **argv) {
   long int id;
+  char filename[MAX_PATH_LEN];
 
   Args args;
   parse_arguments(argc, argv, &args);
 
   /*
-  for test porpuses only
+  for test purposes only
    printf("Title : %s\n", args.title);
    printf("Artist: %s\n", args.artist);
    printf("Mapper: %s\n", args.mapper);
    printf("Status: %s\n", args.status);
    */
+  char songs_folder[MAX_PATH_LEN];
+  get_songs_folder(songs_folder);
 
   printf("id: ");
-  scanf("%ld", &id);
-
-  // parse arguments here
+  fgets(filename, sizeof(filename), stdin);
+  id = atol(filename);
 
   if (curl_global_init(CURL_GLOBAL_ALL) != 0) {
     fprintf(stderr, "Global init failed\n");
@@ -110,8 +112,15 @@ int main(int argc, char **argv) {
              id);
 
     // Build filename from id
-    char filename[64];
-    snprintf(filename, sizeof(filename), "%ld.osz", id);
+    int written = snprintf(filename, sizeof(filename), "%s" PATH_SEP "%ld.osz",
+                           songs_folder, id);
+
+    if(written <= 0 || written >= (int)sizeof(filename)) {
+      fprintf(stderr, "Path is too long!\n");
+      curl_easy_cleanup(curl);
+      curl_global_cleanup();
+      return 1;
+    }
 
     FileStream output_file;
     output_file.fp = fopen(filename, "wb");
